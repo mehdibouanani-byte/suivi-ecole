@@ -31,7 +31,16 @@ export default function RegisterPage() {
     setLoading(true)
     const supabase = createClient()
 
-    const { data, error: signUpError } = await supabase.auth.signUp({ email, password })
+    const { error: signUpError } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          rgpd_consent: true,
+          rgpd_consent_at: new Date().toISOString(),
+        },
+      },
+    })
 
     if (signUpError) {
       if (
@@ -47,23 +56,8 @@ export default function RegisterPage() {
       return
     }
 
-    if (data.user) {
-      // Insertion dans public.users avec le consentement RGPD
-      // Requiert que la migration DATA_MODEL.md ait été exécutée dans Supabase
-      const { error: insertError } = await supabase.from('users').insert({
-        id: data.user.id,
-        email: data.user.email,
-        rgpd_consent: true,
-        rgpd_consent_at: new Date().toISOString(),
-      })
-
-      if (insertError) {
-        // La table public.users n'existe pas encore (migration non exécutée)
-        // L'auth fonctionne, on continue vers l'onboarding
-        console.warn('[BLOC 1] Insertion public.users échouée — vérifier la migration SQL :', insertError.message)
-      }
-    }
-
+    // L'INSERT dans public.users est géré par le trigger on_auth_user_created
+    // (voir DATA_MODEL.md — SQL trigger à exécuter dans Supabase)
     router.push('/onboarding/child-profile')
   }
 
